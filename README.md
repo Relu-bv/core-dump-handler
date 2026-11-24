@@ -1,5 +1,7 @@
 # Core Dump Handler
 
+> **Note:** This repository is a copy of IBM's core-dump-handler, formerly at github.com/IBM/core-dump-handler and no longer available there. It was taken at upstream commit c315d2d7 (v9.0.0, 2024-11-12), and the history up to that commit is kept. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley). Credit goes to IBM and the original authors.
+
 This helm chart is designed to deploy functionality that automatically saves core dumps from most public cloud kubernetes service providers and private kubernetes instances to an S3 compatible storage service.
 
 [![build status](https://github.com/ibm/core-dump-handler/workflows/CI/badge.svg)](https://github.com/ibm/core-dump-handler/actions)
