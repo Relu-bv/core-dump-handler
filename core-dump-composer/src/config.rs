@@ -49,6 +49,19 @@ pub struct CoreParams {
     pub uuid: Uuid,
 }
 
+#[derive(Serialize)]
+struct DumpInfo<'a> {
+    uuid: Uuid,
+    dump_file: String,
+    timestamp: &'a str,
+    hostname: &'a str,
+    exe: &'a str,
+    real_pid: &'a str,
+    signal: &'a str,
+    node_hostname: &'a str,
+    path: &'a str,
+}
+
 static DEFAULT_TEMPLATE: &str = "{uuid}-dump-{timestamp}-{hostname}-{exe_name}-{pid}-{signal}";
 
 impl CoreConfig {
@@ -173,11 +186,21 @@ impl CoreConfig {
     }
 
     pub fn get_dump_info(&self) -> String {
-        format!(
-            "{{\"uuid\":\"{}\", \"dump_file\":\"{}\", \"timestamp\": \"{}\",
-        \"hostname\": \"{}\", \"exe\": \"{}\", \"real_pid\": \"{}\", \"signal\": \"{}\", \"node_hostname\": \"{}\", \"path\": \"{}\" }}",
-            self.params.uuid, self.get_core_filename(), self.params.timestamp, self.params.hostname, self.params.exe_name, self.params.pid, self.params.signal, self.os_hostname, self.params.pathname
-        )
+        // Serialize instead of formatting by hand: exe_name, hostname and
+        // pathname come from the crashing process and may contain quotes,
+        // backslashes or control characters.
+        let info = DumpInfo {
+            uuid: self.params.uuid,
+            dump_file: self.get_core_filename(),
+            timestamp: &self.params.timestamp,
+            hostname: &self.params.hostname,
+            exe: &self.params.exe_name,
+            real_pid: &self.params.pid,
+            signal: &self.params.signal,
+            node_hostname: &self.os_hostname,
+            path: &self.params.pathname,
+        };
+        serde_json::to_string(&info).expect("dump info contains only strings")
     }
 
     pub fn get_templated_name(&self) -> String {
@@ -428,5 +451,34 @@ mod tests {
 
         let zip_file_name = config.get_zip_full_path();
         assert!(zip_file_name.contains("-dump-123123123-ahostname-anexe-2-9.zip"));
+    }
+
+    // exe_name (%e), hostname (%h) and pathname (%E) are controlled by the
+    // crashing process, so they must not be able to alter the dump info JSON.
+    #[test]
+    fn dump_info_escapes_untrusted_values() {
+        let mut config = CoreConfig::new().expect("Generation of CoreConfig failed");
+        let exe_name = "x\",\"uuid\":\"forged";
+        let hostname = "host\"\nname\\";
+        let pathname = "!tmp!\"crash\"\t!bin\\";
+        config.params.exe_name = exe_name.to_string();
+        config.params.hostname = hostname.to_string();
+        config.params.pathname = pathname.to_string();
+        config.params.timestamp = "1588462466".to_string();
+        config.params.pid = "4".to_string();
+        config.params.signal = "11".to_string();
+
+        let info: serde_json::Value =
+            serde_json::from_str(&config.get_dump_info()).expect("dump info should be valid JSON");
+        assert_eq!(info.as_object().map(|o| o.len()), Some(9));
+        assert_eq!(info["uuid"], config.params.uuid.to_string());
+        assert_eq!(info["dump_file"], config.get_core_filename());
+        assert_eq!(info["timestamp"], "1588462466");
+        assert_eq!(info["hostname"], hostname);
+        assert_eq!(info["exe"], exe_name);
+        assert_eq!(info["real_pid"], "4");
+        assert_eq!(info["signal"], "11");
+        assert_eq!(info["node_hostname"], config.os_hostname);
+        assert_eq!(info["path"], pathname);
     }
 }
