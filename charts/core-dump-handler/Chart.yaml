@@ -28,6 +28,8 @@ annotations:
       description: Bundle crictl v1.37.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
     - kind: fixed
       description: Retry failed uploads in inotify mode, and keep the zip when S3 returns an error status.
+    - kind: fixed
+      description: Upload at most two 8 MiB parts at once. Large cores could get the agent OOM-killed under the default 128Mi memory limit.
     - kind: added
       description: Record the crashing container's ID in dump-info.json, read from the process's cgroup.
     - kind: changed

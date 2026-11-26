@@ -304,6 +304,11 @@ const UPLOAD_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(600),
 ];
 
+/// Multipart parts (8 MiB each) uploaded at once. rust-s3 otherwise picks up
+/// to 10 from the node's free memory, ignoring the container's limit, and a
+/// large core then got the agent OOM-killed under the chart's 128Mi default.
+const UPLOAD_PARTS_IN_FLIGHT: usize = 2;
+
 async fn upload(zip_path: &Path) -> UploadResult {
     let bucket = match get_bucket() {
         Ok(v) => v,
@@ -391,7 +396,9 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) -> UploadResult {
     };
 
     let code = match bucket
-        .put_object_stream(&mut fasync, upload_file_name)
+        .put_object_stream_builder(upload_file_name)
+        .with_max_concurrent_chunks(UPLOAD_PARTS_IN_FLIGHT)
+        .execute_stream(&mut fasync)
         .await
     {
         Ok(v) => v,
