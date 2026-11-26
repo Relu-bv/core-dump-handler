@@ -401,9 +401,9 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) -> UploadResult {
             return UploadResult::Failed;
         }
     };
-    // Without rust-s3's fail-on-err feature (the musl build), a failed
-    // CompleteMultipartUpload comes back as Ok with its error status. Keep the
-    // file rather than delete the only copy.
+    // rust-s3 doesn't check every response it returns as Ok (without its
+    // fail-on-err feature, a failed CompleteMultipartUpload comes back with its
+    // error status). Keep the file rather than delete the only copy.
     if !(200..300).contains(&code.status_code()) {
         error!(
             "Upload Failed for {}: S3 returned status_code {}",
