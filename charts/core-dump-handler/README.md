@@ -224,7 +224,7 @@ The agent pod has the following environment variables and these are all set by t
 
     false (Default): Most hosts will already have crictl installed on the node.
 
-    true : will deploy the crictl bundled in the image (v1.35.0 by default)
+    true : will deploy the crictl bundled in the image (v1.37.0 by default)
 * S3_ACCESS_KEY - The S3 access key for the bucket that will be uploaded to
 * S3_SECRET - The secret that is used along with the access key
 * S3_BUCKET_NAME - The name of the bucket to upload files too

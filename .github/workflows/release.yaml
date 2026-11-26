@@ -18,13 +18,13 @@ concurrency:
 env:
   IMAGE: ghcr.io/relu-bv/core-dump-handler
   CHART_REPOSITORY: oci://ghcr.io/relu-bv/charts
-  HELM_VERSION: v3.22.1
-  HELM_SHA256: 896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea
+  HELM_VERSION: v4.3.2
+  HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
 
 jobs:
   check:
     name: Check the tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -73,9 +73,9 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -101,7 +101,7 @@ jobs:
   manifest:
     name: Multi-arch image
     needs: image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       packages: write # push the multi-arch manifest
@@ -120,7 +120,7 @@ jobs:
   chart:
     name: Chart
     needs: [check, manifest]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read

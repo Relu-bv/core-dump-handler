@@ -25,7 +25,7 @@ annotations:
     - kind: security
       description: Escape untrusted values in dump-info.json. A crashing process could inject keys or produce invalid JSON through its name, hostname or executable path. Reported by IBM.
     - kind: fixed
-      description: Bundle crictl v1.35.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
+      description: Bundle crictl v1.37.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
     - kind: fixed
       description: Retry failed uploads in inotify mode, and keep the zip when S3 returns an error status.
     - kind: added

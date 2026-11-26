@@ -30,7 +30,7 @@ RUN cargo build --release
 # API, so it can't query containerd on CRI-v1-only nodes (e.g. AL2023) and
 # every capture loses its pod metadata. Keep this close to the clusters'
 # Kubernetes minor version.
-ARG CRICTL_VERSION=v1.35.0
+ARG CRICTL_VERSION=v1.37.0
 RUN curl -fL https://github.com/kubernetes-sigs/cri-tools/releases/download/${CRICTL_VERSION}/crictl-${CRICTL_VERSION}-linux-amd64.tar.gz --output crictl-${CRICTL_VERSION}-linux-amd64.tar.gz
 RUN tar zxvf crictl-${CRICTL_VERSION}-linux-amd64.tar.gz
 
