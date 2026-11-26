@@ -1,4 +1,3 @@
-extern crate dotenv;
 extern crate s3;
 
 use advisory_lock::{AdvisoryFileLock, FileLockMode};
@@ -49,7 +48,7 @@ async fn main() -> Result<(), anyhow::Error> {
     env_path.push(".env");
 
     let mut envloadmsg = String::from("Loading .env");
-    match dotenv::from_path(env_path) {
+    match dotenvy::from_path(env_path) {
         Ok(v) => v,
         Err(_) => {
             envloadmsg = "no .env file found \n That's ok if running in kubernetes".to_string()
@@ -401,9 +400,9 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) -> UploadResult {
             return UploadResult::Failed;
         }
     };
-    // rust-s3 doesn't check every response it returns as Ok (without its
-    // fail-on-err feature, a failed CompleteMultipartUpload comes back with its
-    // error status). Keep the file rather than delete the only copy.
+    // rust-s3 0.38 turns error responses into Err, but older versions
+    // returned some as Ok (and 0.31 deleted cores that way), so only delete
+    // the file, the only copy, after a 2xx.
     if !(200..300).contains(&code.status_code()) {
         error!(
             "Upload Failed for {}: S3 returned status_code {}",
@@ -427,7 +426,7 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) -> UploadResult {
     UploadResult::Uploaded
 }
 
-fn get_bucket() -> Result<Bucket, anyhow::Error> {
+fn get_bucket() -> Result<Box<Bucket>, anyhow::Error> {
     let s3_access_key = env::var("S3_ACCESS_KEY").unwrap_or_default();
     let s3_secret = env::var("S3_SECRET").unwrap_or_default();
     let s3_bucket_name = env::var("S3_BUCKET_NAME").unwrap_or_default();

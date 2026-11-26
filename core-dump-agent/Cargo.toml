@@ -8,30 +8,20 @@ resolver = "2"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-anyhow = "1.0.86"
-dotenv = "0.15.0"
-env_logger = "0.11.5"
-log = "0.4.22"
+anyhow = "1.0.105"
+dotenvy = "0.15.7"
+env_logger = "0.11.12"
+log = "0.4.35"
 advisory-lock = "0.3.0"
-tokio-cron-scheduler = "0.11.0"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "time"] }
-inotify = "0.10"
-thiserror = "1.0.63"
+tokio-cron-scheduler = "0.15.1"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "fs", "time"] }
+inotify = "0.11.5"
+thiserror = "2.0.21"
 
-# The musl targets (the released image) use the same features as the gnu ones:
-# in rust-s3 0.34, tokio-rustls-tls also pulls in native-tls, so OpenSSL is
-# needed either way. musl.Dockerfile links it statically.
-[target.x86_64-unknown-linux-musl.dependencies.rust-s3]
-version = "0.34.0"
-
-[target.aarch64-unknown-linux-musl.dependencies.rust-s3]
-version = "0.34.0"
-
-[target.x86_64-unknown-linux-gnu.dependencies.rust-s3]
-version = "0.34.0"
-
-[target.aarch64-unknown-linux-gnu.dependencies.rust-s3]
-version = "0.34.0"
+# Default features: native TLS (OpenSSL; musl.Dockerfile links it statically)
+# and fail-on-err.
+[target.'cfg(target_os = "linux")'.dependencies]
+rust-s3 = "0.38.0"
 
 [dev-dependencies]
-fs_extra = "1.2"
+fs_extra = "1.3.0"
