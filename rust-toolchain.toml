@@ -1,0 +1,5 @@
+# Pin Rust so CI, local builds and the released image use the same compiler
+# and lints. Keep this in step with RUST_VERSION in musl.Dockerfile.
+[toolchain]
+channel = "1.100.0"
+components = ["clippy", "rustfmt"]
