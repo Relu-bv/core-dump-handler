@@ -14,3 +14,9 @@ if [[ $2 == "fs.suid_dumpable" ]]
 then
     echo "0"
 fi
+
+# Record writes so tests can check the values the agent applies.
+if [[ $1 == "-w" ]]
+then
+    echo "$2" >> "$(dirname "$0")/sysctl-writes"
+fi

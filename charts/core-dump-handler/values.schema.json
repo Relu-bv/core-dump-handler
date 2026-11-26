@@ -182,10 +182,8 @@
                     },
                     "then": {
                         "required": [
-                            "s3AccessKey",
                             "s3BucketName",
-                            "s3Region",
-                            "s3Secret"
+                            "s3Region"
                         ]
                     }
                 },

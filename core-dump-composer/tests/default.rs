@@ -46,22 +46,20 @@ fn default_scenario() -> Result<(), std::io::Error> {
         .unwrap();
 
     let cdc = Command::new("../target/debug/core-dump-composer")
-        .arg("-c")
-        .arg("1000000000")
-        .arg("-e")
-        .arg("node")
-        .arg("-p")
-        .arg("4")
-        .arg("-s")
-        .arg("10")
-        .arg("-E")
-        .arg("!target!debug!core-dump-composer")
-        .arg("-d")
-        .arg(&output_folder)
-        .arg("-t")
-        .arg("1588462466")
-        .arg("-h")
-        .arg("crashing-app-699c49b4ff-86wrh")
+        .env(
+            "OVERRIDE_PROC_FOLDER_PATH",
+            format!("{}/mocks/proc", current_dir.display()),
+        )
+        // The same -x=value form the agent's core_pattern uses.
+        .arg("-P=117")
+        .arg("-c=1000000000")
+        .arg("-e=node")
+        .arg("-p=4")
+        .arg("-s=10")
+        .arg("-E=!target!debug!core-dump-composer")
+        .arg(format!("-d={output_folder}"))
+        .arg("-t=1588462466")
+        .arg("-h=crashing-app-699c49b4ff-86wrh")
         .stdin(cat)
         .output()
         .expect("failed to execute core dump composer");
@@ -115,6 +113,15 @@ fn default_scenario() -> Result<(), std::io::Error> {
             assert!(path
                 .to_string()
                 .contains("!target!debug!core-dump-composer"));
+
+            // From mocks/proc/117/cgroup; matches the container in ps-info.json.
+            let container_id = json
+                .get("container_id")
+                .expect("dump-info.json should have container_id key");
+            assert_eq!(
+                "4bd48d7c6a03cd94a0e95e97011ed5d2ca72045723a5ed55da06fd54eff32b0a",
+                container_id
+            );
         }
         if current_path.contains("image-info.json") {
             let l_current_path = current_path.clone();

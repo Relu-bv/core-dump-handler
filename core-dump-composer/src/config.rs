@@ -1,6 +1,4 @@
-extern crate dotenv;
-
-use clap::{App, Arg, ArgMatches};
+use clap::{Arg, ArgAction, ArgMatches, Command};
 use libcrio::ImageCommand;
 use log::error;
 use serde::Serialize;
@@ -32,6 +30,7 @@ pub struct CoreConfig {
     pub os_hostname: String,
     pub filename_template: String,
     pub params: CoreParams,
+    pub container_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -49,19 +48,35 @@ pub struct CoreParams {
     pub uuid: Uuid,
 }
 
+#[derive(Serialize)]
+struct DumpInfo<'a> {
+    uuid: Uuid,
+    dump_file: String,
+    timestamp: &'a str,
+    hostname: &'a str,
+    exe: &'a str,
+    real_pid: &'a str,
+    signal: &'a str,
+    node_hostname: &'a str,
+    path: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    container_id: Option<&'a str>,
+}
+
 static DEFAULT_TEMPLATE: &str = "{uuid}-dump-{timestamp}-{hostname}-{exe_name}-{pid}-{signal}";
 
 impl CoreConfig {
     pub fn new() -> Result<CoreConfig, anyhow::Error> {
         let matches = try_get_matches()?;
-        let limit_size = matches.value_of("limit-size").unwrap_or("").to_string();
-        let exe_name = matches.value_of("exe-name").unwrap_or("").to_string();
-        let pid = matches.value_of("pid").unwrap_or("").to_string();
-        let signal = matches.value_of("signal").unwrap_or("").to_string();
-        let timestamp = matches.value_of("timestamp").unwrap_or("").to_string();
-        let directory = matches.value_of("directory").unwrap_or("").to_string();
-        let hostname = matches.value_of("hostname").unwrap_or("").to_string();
-        let pathname = matches.value_of("pathname").unwrap_or("").to_string();
+        let arg = |name: &str| matches.get_one::<String>(name).cloned().unwrap_or_default();
+        let limit_size = arg("limit-size");
+        let exe_name = arg("exe-name");
+        let pid = arg("pid");
+        let signal = arg("signal");
+        let timestamp = arg("timestamp");
+        let directory = arg("directory");
+        let hostname = arg("hostname");
+        let pathname = arg("pathname");
 
         let uuid = Uuid::new_v4();
 
@@ -83,7 +98,7 @@ impl CoreConfig {
         dot_env_path.pop();
         dot_env_path.push(".env");
 
-        match dotenv::from_path(dot_env_path.clone()) {
+        match dotenvy::from_path(dot_env_path.clone()) {
             Ok(v) => v,
             Err(e) => error!("error loading .env file {}", e),
         }
@@ -149,7 +164,11 @@ impl CoreConfig {
         let event_location = PathBuf::from(
             env::var("EVENT_DIRECTORY").unwrap_or_else(|_| format!("{base_path_str}/events")),
         );
+        let container_id = matches
+            .get_one::<String>("global-pid")
+            .and_then(|pid| crate::container::read_container_id(&system_proc_folder_path, pid));
         Ok(CoreConfig {
+            container_id,
             log_level,
             pod_selector_label,
             ignore_crio,
@@ -173,11 +192,21 @@ impl CoreConfig {
     }
 
     pub fn get_dump_info(&self) -> String {
-        format!(
-            "{{\"uuid\":\"{}\", \"dump_file\":\"{}\", \"timestamp\": \"{}\",
-        \"hostname\": \"{}\", \"exe\": \"{}\", \"real_pid\": \"{}\", \"signal\": \"{}\", \"node_hostname\": \"{}\", \"path\": \"{}\" }}",
-            self.params.uuid, self.get_core_filename(), self.params.timestamp, self.params.hostname, self.params.exe_name, self.params.pid, self.params.signal, self.os_hostname, self.params.pathname
-        )
+        // Serialize, don't format by hand: exe_name, hostname and pathname come
+        // from the crashing process and may contain quotes or control characters.
+        let info = DumpInfo {
+            uuid: self.params.uuid,
+            dump_file: self.get_core_filename(),
+            timestamp: &self.params.timestamp,
+            hostname: &self.params.hostname,
+            exe: &self.params.exe_name,
+            real_pid: &self.params.pid,
+            signal: &self.params.signal,
+            node_hostname: &self.os_hostname,
+            path: &self.params.pathname,
+            container_id: self.container_id.as_deref(),
+        };
+        serde_json::to_string(&info).expect("dump info contains only strings")
     }
 
     pub fn get_templated_name(&self) -> String {
@@ -187,8 +216,7 @@ impl CoreConfig {
             Err(e) => {
                 error!(
                     "Adding template failed. Using uuid {} {}",
-                    self.params.uuid.to_string(),
-                    e
+                    self.params.uuid, e
                 );
                 return self.params.uuid.to_string();
             }
@@ -198,8 +226,7 @@ impl CoreConfig {
             Err(e) => {
                 error!(
                     "Templating name failed. Using uuid {} {}",
-                    self.params.uuid.to_string(),
-                    e
+                    self.params.uuid, e
                 );
                 self.params.uuid.to_string()
             }
@@ -258,17 +285,24 @@ impl CoreConfig {
     }
 }
 
-pub fn try_get_matches() -> clap::Result<ArgMatches> {
-    App::new("Core Dump Composer")
-        .version("0.1.0")
+pub fn try_get_matches() -> Result<ArgMatches, clap::Error> {
+    Command::new("Core Dump Composer")
+        .version(env!("CARGO_PKG_VERSION"))
         .author("Anton Whalley <anton@venshare.com>")
         .about("Processes Core Dumps in a K8s System")
+        // -h is the hostname (core_pattern's %h), so help is --help only.
+        .disable_help_flag(true)
+        .arg(
+            Arg::new("help")
+                .long("help")
+                .action(ArgAction::Help)
+                .help("Print help"),
+        )
         .arg(
             Arg::new("limit-size")
                 .short('c')
                 .long("limit-size")
                 .required(false)
-                .takes_value(true)
                 .help("Core file size soft resource limit of crashing process"),
         )
         .arg(
@@ -276,7 +310,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('e')
                 .long("exe-name")
                 .required(false)
-                .takes_value(true)
                 .help(
                     "The process or thread's comm value, which typically is the
             same as the executable filename (without path prefix, and
@@ -288,7 +321,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('p')
                 .long("pid")
                 .required(false)
-                .takes_value(true)
                 .help(
                     "PID of dumped process, as seen in the PID namespace in which
             the process resides.",
@@ -299,7 +331,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('s')
                 .long("signal")
                 .required(false)
-                .takes_value(true)
                 .help("Number of signal causing dump."),
         )
         .arg(
@@ -307,7 +338,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('t')
                 .long("timestamp")
                 .required(false)
-                .takes_value(true)
                 .help("Time of dump, expressed as seconds since the Epoch."),
         )
         .arg(
@@ -315,7 +345,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('d')
                 .long("dir")
                 .required(false)
-                .takes_value(true)
                 .help("Directory to save the core dump to."),
         )
         .arg(
@@ -323,7 +352,6 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('h')
                 .long("hostname")
                 .required(false)
-                .takes_value(true)
                 .help("Hostname (same as nodename returned by uname(2))"),
         )
         .arg(
@@ -331,29 +359,33 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .short('E')
                 .long("pathname")
                 .required(false)
-                .takes_value(true)
                 .help("Hostname (same as nodename returned by uname(2))"),
+        )
+        .arg(
+            Arg::new("global-pid")
+                .short('P')
+                .long("global-pid")
+                .required(false)
+                .help("PID of dumped process, as seen in the initial PID namespace."),
         )
         .arg(
             Arg::new("timeout")
                 .short('T')
                 .long("timeout")
                 .required(false)
-                .takes_value(true)
                 .help("Timeout in seconds to wait for processing of the Coredump"),
         )
         .arg(
             Arg::new("test-threads")
                 .long("test-threads")
                 .required(false)
-                .takes_value(true)
                 .help("test-threads mapped to support the test scenarios"),
         )
         .arg(
             Arg::new("disable-compression")
                 .short('D')
                 .long("disable-compression")
-                .takes_value(false)
+                .action(ArgAction::SetTrue)
                 .help("Disables deflate compression in resulting zip file and stores data uncompressed."),
         )
         .try_get_matches()
@@ -428,5 +460,34 @@ mod tests {
 
         let zip_file_name = config.get_zip_full_path();
         assert!(zip_file_name.contains("-dump-123123123-ahostname-anexe-2-9.zip"));
+    }
+
+    // exe_name (%e), hostname (%h) and pathname (%E) are controlled by the
+    // crashing process, so they must not be able to alter the dump info JSON.
+    #[test]
+    fn dump_info_escapes_untrusted_values() {
+        let mut config = CoreConfig::new().expect("Generation of CoreConfig failed");
+        let exe_name = "x\",\"uuid\":\"forged";
+        let hostname = "host\"\nname\\";
+        let pathname = "!tmp!\"crash\"\t!bin\\";
+        config.params.exe_name = exe_name.to_string();
+        config.params.hostname = hostname.to_string();
+        config.params.pathname = pathname.to_string();
+        config.params.timestamp = "1588462466".to_string();
+        config.params.pid = "4".to_string();
+        config.params.signal = "11".to_string();
+
+        let info: serde_json::Value =
+            serde_json::from_str(&config.get_dump_info()).expect("dump info should be valid JSON");
+        assert_eq!(info.as_object().map(|o| o.len()), Some(9));
+        assert_eq!(info["uuid"], config.params.uuid.to_string());
+        assert_eq!(info["dump_file"], config.get_core_filename());
+        assert_eq!(info["timestamp"], "1588462466");
+        assert_eq!(info["hostname"], hostname);
+        assert_eq!(info["exe"], exe_name);
+        assert_eq!(info["real_pid"], "4");
+        assert_eq!(info["signal"], "11");
+        assert_eq!(info["node_hostname"], config.os_hostname);
+        assert_eq!(info["path"], pathname);
     }
 }

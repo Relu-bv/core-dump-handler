@@ -1,0 +1,154 @@
+name: Release
+
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N) on main publishes the image to
+# ghcr.io/relu-bv/core-dump-handler and the chart to
+# oci://ghcr.io/relu-bv/charts/core-dump-handler. Only repository admins can
+# create these tags.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/relu-bv/core-dump-handler
+  CHART_REPOSITORY: oci://ghcr.io/relu-bv/charts
+  HELM_VERSION: v4.3.2
+  HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag against main and the versions in the repository
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::$TAG is not vX.Y.Z or vX.Y.Z-rc.N"
+            exit 1
+          fi
+          base="${BASH_REMATCH[1]}"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG does not point to a commit on main"
+            exit 1
+          fi
+          expect() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1 is '$2', expected '$3' for $TAG"
+              exit 1
+            fi
+          }
+          chart=charts/core-dump-handler/Chart.yaml
+          expect "Chart.yaml version" "$(sed -n 's/^version: //p' "$chart")" "$base"
+          expect "Chart.yaml appVersion" "$(sed -n 's/^appVersion: "\(.*\)"$/\1/p' "$chart")" "v$base"
+          for crate in core-dump-agent core-dump-composer; do
+            version=$(awk -F'"' '/^\[package\]/ { p = 1 } p && /^version = / { print $2; exit }' "$crate/Cargo.toml")
+            expect "$crate version" "$version" "$base"
+          done
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Image (${{ matrix.arch }})
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # push the per-architecture image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and push
+        env:
+          TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --platform "linux/$ARCH" -f musl.Dockerfile -t "$IMAGE:$TAG-$ARCH" .
+          docker push "$IMAGE:$TAG-$ARCH"
+          docker logout ghcr.io
+
+  manifest:
+    name: Multi-arch image
+    needs: image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      packages: write # push the multi-arch manifest
+    steps:
+      - name: Combine the per-architecture images
+        env:
+          TAG: ${{ github.ref_name }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+          docker logout ghcr.io
+
+  chart:
+    name: Chart
+    needs: [check, manifest]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # push the chart
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Helm
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tarball="helm-$HELM_VERSION-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/$tarball"
+          echo "$HELM_SHA256  $tarball" | sha256sum -c -
+          tar -xzf "$tarball" linux-amd64/helm
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+
+      - name: Package and push
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The image tag defaults to appVersion, so the chart uses this release's image.
+          helm package charts/core-dump-handler --version "$VERSION" --app-version "$TAG" --destination "$RUNNER_TEMP/dist"
+          echo "$REGISTRY_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "$RUNNER_TEMP/dist/core-dump-handler-$VERSION.tgz" "$CHART_REPOSITORY"
+          helm registry logout ghcr.io

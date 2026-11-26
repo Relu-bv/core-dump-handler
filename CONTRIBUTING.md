@@ -3,10 +3,10 @@
 Our project welcomes external contributions. If you have an itch, please feel
 free to scratch it.
 
-To contribute minor code or documentation, please submit a [pull request](https://github.com/ibm/core-dump-handler/pulls).
+To contribute minor code or documentation, please submit a [pull request](https://github.com/Relu-bv/core-dump-handler/pulls).
 
 A good way to familiarize yourself with the codebase and contribution process is
-to look for and tackle low-hanging fruit in the [issue tracker](https://github.com/IBM/core-dump-handler/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+to look for and tackle low-hanging fruit in the [issue tracker](https://github.com/Relu-bv/core-dump-handler/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 Before embarking on a more ambitious contribution, please quickly [get in touch](#communication) with us.
 
 **Note: We appreciate your effort, and want to avoid a situation where a contribution
@@ -19,7 +19,7 @@ This project is based on Rust - The easiest way to get setup is to us the [rustu
 
 To perform an end to end integration test you may want to use a [free cluster](https://cloud.ibm.com/docs/containers?topic=containers-getting-started#clusters_gs) on IBM Cloud.
 
-Instructions on how to install are available in the main [README.md](https://github.com/IBM/core-dump-handler#installing-the-chart)
+Instructions on how to install are available in the main [README.md](README.md#install)
 
 ## Testing
 PR's that modify the codebase will be expected to run against a cluster using the `integration/run.sh` before being accepted.
@@ -89,7 +89,7 @@ Declaring formal releases remains the prerogative of the project maintainer(s).
 
 #### First time contributors 
 
-If you would like to implement a new feature, please [raise an issue](https://github.com/ibm/core-dump-handler/issues)
+If you would like to implement a new feature, please [raise an issue](https://github.com/Relu-bv/core-dump-handler/issues)
 before sending a pull request so the feature can be discussed. This is to avoid
 you wasting your valuable time working on a feature that the project developers
 are not interested in accepting into the code base.
@@ -103,8 +103,8 @@ are not interested in accepting into the code base.
 
 ### Fixing bugs
 
-If you would like to fix a bug, please feel free to open a [PR directly for a small change](https://github.com/ibm/core-dump-handler/pulls).
-If you think the fix will be high impact then consider [opening an issue](https://github.com/ibm/core-dump-handler/issues) before sending a
+If you would like to fix a bug, please feel free to open a [PR directly for a small change](https://github.com/Relu-bv/core-dump-handler/pulls).
+If you think the fix will be high impact then consider [opening an issue](https://github.com/Relu-bv/core-dump-handler/issues) before sending a
 pull request so it can be tracked.
 
 ### Merge approval
@@ -114,6 +114,16 @@ review to indicate acceptance.
 
 For a list of the maintainers, see the [CONTRIBUTORS.md](CONTRIBUTORS.md) page.
 
+### Continuous integration
+
+Workflows don't run automatically for pull requests from forks. After reviewing your change, a maintainer copies your branch into this repository and opens a pull request from it, which runs CI.
+
+## Releasing
+
+1. Set the new version in `charts/core-dump-handler/Chart.yaml` (`version` without a `v`, `appVersion` with one) and in both crates' `Cargo.toml`, and describe the changes in the chart's `artifacthub.io/changes` annotation.
+1. Merge to `main`, then tag that commit `vX.Y.Z` (or `vX.Y.Z-rc.N` for a release candidate) and push the tag. Only repository admins can push release tags.
+1. The Release workflow checks the tag against `main` and those versions, then publishes the image to `ghcr.io/relu-bv/core-dump-handler` for linux/amd64 and linux/arm64, and the chart to `oci://ghcr.io/relu-bv/charts/core-dump-handler`.
+
 
 # Legal conditions
 
@@ -122,4 +132,4 @@ No new restrictions/conditions are permitted.
 - As a contributor, you MUST have the legal right to grant permission for your contribution to be used under these conditions.
 
 ## Communication
-Please use the [issue list] to keep communication transparent (https://github.com/ibm/core-dump-handler/issues)
+Please use the [issue list](https://github.com/Relu-bv/core-dump-handler/issues) to keep communication transparent.

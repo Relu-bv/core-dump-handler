@@ -6,48 +6,37 @@ keywords:
   - post-mortem
   - observability
 sources:
-  - https://github.com/ibm/core-dump-handler
+  - https://github.com/Relu-bv/core-dump-handler
 
 type: application
 
-version: v9.0.0
+version: 10.0.0
 
-appVersion: "v9.0.0"
+appVersion: "v10.0.0"
 
-icon: https://raw.githubusercontent.com/No9/core-dump-handler/master/assets/handle-with-care-svgrepo-com.svg
+icon: https://raw.githubusercontent.com/Relu-bv/core-dump-handler/main/assets/handle-with-care-svgrepo-com.svg
 
 maintainers:
-  - name: No9
-    email: anton@venshare.com
-    url: https://github.com/No9/
-  - name: timbuchwaldt
-    email: tim@buchwaldt.ws
-    url: https://github.com/timbuchwaldt/
-  - name: tjungblu
-    email: thomas.jungblut@redhat.com
-    url: https://blog.thomasjungblut.com/
+  - name: Relu-bv
+    url: https://github.com/Relu-bv
 
 annotations:
   artifacthub.io/changes: |
+    - kind: security
+      description: Escape untrusted values in dump-info.json. A crashing process could inject keys or produce invalid JSON through its name, hostname or executable path. Reported by IBM.
     - kind: fixed
-      description:  Add more parameters to helm chart
-      links:
-        - name: GitHub PR
-          url: https://github.com/IBM/core-dump-handler/pull/134
+      description: Bundle crictl v1.37.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
     - kind: fixed
-      description: Use error logger in timeout condition
-      links:
-        - name: GitHub PR
-          url: https://github.com/IBM/core-dump-handler/pull/113
+      description: Retry failed uploads in inotify mode, and keep the zip when S3 returns an error status.
     - kind: fixed
-      description:  Add service account token secret
-      links:
-        - name: GitHub PR
-          url: https://github.com/IBM/core-dump-handler/pull/160
+      description: Upload at most two 8 MiB parts at once. Large cores could get the agent OOM-killed under the default 128Mi memory limit.
+    - kind: added
+      description: Record the crashing container's ID in dump-info.json, read from the process's cgroup.
+    - kind: changed
+      description: Publish the image as a static (musl) build for linux/amd64 and linux/arm64 at ghcr.io/relu-bv/core-dump-handler, and the chart at oci://ghcr.io/relu-bv/charts/core-dump-handler.
+    - kind: changed
+      description: s3AccessKey and s3Secret default to empty and are optional, so IRSA and other credential sources work without placeholder keys.
   artifacthub.io/images: |
     - name: core-dump-handler
-      image: quay.io/icdh/core-dump-handler:v9.0.0
+      image: ghcr.io/relu-bv/core-dump-handler:v10.0.0
   artifacthub.io/license: MIT
-  artifacthub.io/signKey: |
-    fingerprint: BED079E67FD431E45301B1C9949E671B46AC8A34
-    url: https://keybase.io/antonwhalley/pgp_keys.asc

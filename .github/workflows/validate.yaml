@@ -1,23 +1,37 @@
 name: CI
+
 on:
   pull_request:
   push:
+    branches:
+      - main
   schedule:
-    - cron: '0 0 * * 0' # 00:00 Sunday
+    - cron: "0 0 * * 0" # 00:00 Sunday
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Rust
+    # Pull requests from forks don't run workflows here; a maintainer pushes
+    # the branch to this repository to run them (see CONTRIBUTING.md).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v2
-      - name: Update local toolchain
-        run: |
-          rustup update
-          rustup component add clippy
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
+      # rustup installs the toolchain pinned in rust-toolchain.toml on first use.
       - name: Toolchain info
         run: |
           cargo --version --verbose
@@ -34,3 +48,15 @@ jobs:
           cargo check
           cargo test --all
 
+  image:
+    name: Release image
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the release image
+        run: docker build -f musl.Dockerfile -t core-dump-handler:ci .

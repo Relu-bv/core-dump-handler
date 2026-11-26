@@ -1,5 +1,3 @@
-extern crate dotenv;
-
 use crate::events::CoreEvent;
 
 use advisory_lock::{AdvisoryFileLock, FileLockMode};
@@ -15,10 +13,11 @@ use std::process;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 mod config;
+mod container;
 mod events;
 mod logging;
 
@@ -53,7 +52,11 @@ fn handle(mut cc: config::CoreConfig) -> Result<(), anyhow::Error> {
         cc.ignore_crio, cc.image_command, cc.use_crio_config
     );
 
-    info!("Set logfile to: {:?}", &log_path);
+    info!("Set logfile to: {:?}", log_path);
+    match &cc.container_id {
+        Some(id) => info!("Crashing process runs in container {}", id),
+        None => debug!("No container ID found for the crashing process"),
+    }
     debug!("Creating dump for {}", cc.get_templated_name());
 
     let l_crictl_config_path = cc.crictl_config_path.clone();
@@ -88,14 +91,14 @@ fn handle(mut cc: config::CoreConfig) -> Result<(), anyhow::Error> {
     if !cc.pod_selector_label.is_empty() {
         debug!(
             "Pod selector specified. Will record only if pod has label {}",
-            &cc.pod_selector_label
+            cc.pod_selector_label
         );
         let pod_labels = pod_object["labels"].as_object().unwrap();
         // check if pod_labels has pod_selector_label
         if pod_labels.get(&cc.pod_selector_label).is_none() {
             info!(
                 "Skipping pod as it did not match selector label {}",
-                &cc.pod_selector_label
+                cc.pod_selector_label
             );
             process::exit(0);
         }
@@ -119,7 +122,7 @@ fn handle(mut cc: config::CoreConfig) -> Result<(), anyhow::Error> {
     } else {
         zip::CompressionMethod::Stored
     };
-    let options = FileOptions::default()
+    let options = SimpleFileOptions::default()
         .compression_method(compression_method)
         .unix_permissions(0o444)
         .large_file(true);
@@ -131,7 +134,7 @@ fn handle(mut cc: config::CoreConfig) -> Result<(), anyhow::Error> {
             process::exit(1);
         }
     };
-    file.lock(FileLockMode::Exclusive)?;
+    AdvisoryFileLock::lock(&file, FileLockMode::Exclusive)?;
     let mut zip = ZipWriter::new(&file);
 
     debug!(

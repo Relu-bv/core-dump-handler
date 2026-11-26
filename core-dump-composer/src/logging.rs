@@ -24,5 +24,5 @@ pub fn init_logger(loglevel: String) -> Result<String, anyhow::Error> {
         .build(Root::builder().appender("logfile").build(logfilter))?;
 
     log4rs::init_config(config)?;
-    Ok(format!("{:?}", &log_path))
+    Ok(format!("{:?}", log_path))
 }

@@ -11,16 +11,17 @@ use std::thread;
 use std::time::Duration;
 #[test]
 fn basic() -> Result<(), std::io::Error> {
-    // Currently this test creates two folders in the root of the core-dump-agent project.
-    // `vendor` acts as the container folder where everything is copied from
-    // Output acts as the folder that would be created on the host node.
+    // `vendor`, in the root of the core-dump-agent project, acts as the
+    // container folder everything is copied from. A short directory in /tmp
+    // acts as the host node's: core_pattern, which contains its path twice,
+    // must fit in the kernel's 127 bytes, and the checkout path may be long.
     let path = env::current_dir()?;
     println!("AGENT_TEST RootPath: {}", path.display());
     let local_path = format!("{}", path.display());
     let local_vendor_path = format!("{}/{}", path.display(), "vendor");
-    let host_path = format!("{}/{}", path.display(), "output");
-    let core_path = format!("{}/{}", path.display(), "output/cores");
-    let home_path = format!("{}/{}", path.display(), "output/home");
+    let host_path = format!("/tmp/cdh-basic-{}", std::process::id());
+    let core_path = format!("{host_path}/cores");
+    let home_path = format!("{host_path}/home");
     let mocks_path = format!("{}/{}", path.display(), "mocks/vendor");
     let sysctl_path = format!("{}/{}", path.display(), "mocks/sysctl");
     let options = CopyOptions::new();
@@ -84,6 +85,17 @@ fn basic() -> Result<(), std::io::Error> {
 
     let suid_dumpable_content = fs::read_to_string(&suid_dumpable).unwrap();
     assert_eq!(suid_dumpable_content, "0".to_string());
+
+    // The mock sysctl records every value the agent writes.
+    let sysctl_writes = fs::read_to_string(format!("{}/sysctl-writes", &home_path)).unwrap();
+    let expected_pattern = format!(
+        "kernel.core_pattern=|{home_path}/cdc -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_path} -h=%h -E=%E -P=%P"
+    );
+    assert!(
+        sysctl_writes.lines().any(|l| l == expected_pattern),
+        "core_pattern not written as expected:\n{}",
+        sysctl_writes
+    );
 
     let env_file = format!("{}/{}", &home_path, ".env");
     let env_content = fs::read_to_string(&env_file).unwrap();

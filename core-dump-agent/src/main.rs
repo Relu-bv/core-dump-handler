@@ -1,4 +1,3 @@
-extern crate dotenv;
 extern crate s3;
 
 use advisory_lock::{AdvisoryFileLock, FileLockMode};
@@ -19,6 +18,8 @@ use std::process::Command;
 use std::time::Duration;
 use thiserror::Error;
 use tokio_cron_scheduler::{Job, JobScheduler};
+
+mod core_pattern;
 
 #[allow(dead_code)]
 struct Storage {
@@ -49,7 +50,7 @@ async fn main() -> Result<(), anyhow::Error> {
     env_path.push(".env");
 
     let mut envloadmsg = String::from("Loading .env");
-    match dotenv::from_path(env_path) {
+    match dotenvy::from_path(env_path) {
         Ok(v) => v,
         Err(_) => {
             envloadmsg = "no .env file found \n That's ok if running in kubernetes".to_string()
@@ -104,6 +105,10 @@ async fn main() -> Result<(), anyhow::Error> {
         env::current_dir().unwrap().display()
     );
 
+    // Check the pattern fits before changing anything on the host.
+    let pattern =
+        core_pattern::core_pattern(&format!("{host_location}/{CDC_NAME}"), &core_dir_command)?;
+
     if deploy_crio_config == "true" {
         generate_crio_config(host_location)?;
     }
@@ -115,9 +120,7 @@ async fn main() -> Result<(), anyhow::Error> {
     apply_sysctl(
         "kernel.core_pattern",
         format!("{host_location}/core_pattern.bak").as_str(),
-        format!(
-            "|{host_location}/{CDC_NAME} -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_dir_command} -h=%h -E=%E")
-        .as_str(),
+        &pattern,
     )?;
     apply_sysctl(
         "kernel.core_pipe_limit",
@@ -243,34 +246,34 @@ async fn main() -> Result<(), anyhow::Error> {
             info!("INotify watching : {}", core_dir_command);
             let mut buffer = [0; 4096];
             loop {
-                let events = match inotify.read_events_blocking(&mut buffer) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        error!("read events failed: {}", e);
-                        continue;
-                    }
-                };
+                // block_in_place hands this worker's queued tasks (such as
+                // upload retries) to another thread while we wait for events.
+                let events =
+                    match tokio::task::block_in_place(|| inotify.read_events_blocking(&mut buffer))
+                    {
+                        Ok(v) => v,
+                        Err(e) => {
+                            error!("read events failed: {}", e);
+                            continue;
+                        }
+                    };
                 for event in events {
                     if event.mask.contains(EventMask::CLOSE_WRITE) {
                         if event.mask.contains(EventMask::ISDIR) {
                             warn!("Unknown Directory created: {:?}", event.name);
                         } else {
-                            let bucket = match get_bucket() {
-                                Ok(v) => v,
-                                Err(e) => {
-                                    error!("Bucket creation failed in event: {}", e);
-                                    continue;
-                                }
-                            };
                             match event.name {
                                 Some(s) => {
-                                    let file = format!(
+                                    let file = PathBuf::from(format!(
                                         "{}/{}",
                                         core_dir_command,
                                         s.to_str().unwrap_or_default()
-                                    );
-                                    let p = Path::new(&file);
-                                    process_file(p, &bucket).await
+                                    ));
+                                    if upload(&file).await == UploadResult::Failed {
+                                        // Retry in the background so one failing
+                                        // upload doesn't hold up the next events.
+                                        tokio::spawn(retry_upload(file));
+                                    }
                                 }
                                 None => {
                                     continue;
@@ -287,12 +290,71 @@ async fn main() -> Result<(), anyhow::Error> {
     Ok(())
 }
 
-async fn process_file(zip_path: &Path, bucket: &Bucket) {
+#[derive(Debug, PartialEq)]
+enum UploadResult {
+    Uploaded,
+    /// Not uploaded, and retrying won't help (locked, missing or unnamed file).
+    Skipped,
+    /// The upload failed; the file is kept so it can be retried.
+    Failed,
+}
+
+/// Delays before each retry of an upload that failed in inotify mode. A file
+/// that still fails stays in the core directory, and the sweep the agent runs
+/// at startup picks it up.
+const UPLOAD_RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_secs(30),
+    Duration::from_secs(120),
+    Duration::from_secs(600),
+];
+
+/// Multipart parts (8 MiB each) uploaded at once. rust-s3 otherwise picks up
+/// to 10 from the node's free memory, ignoring the container's limit, and a
+/// large core then got the agent OOM-killed under the chart's 128Mi default.
+const UPLOAD_PARTS_IN_FLIGHT: usize = 2;
+
+async fn upload(zip_path: &Path) -> UploadResult {
+    let bucket = match get_bucket() {
+        Ok(v) => v,
+        Err(e) => {
+            error!("Bucket creation failed for {}: {}", zip_path.display(), e);
+            return UploadResult::Failed;
+        }
+    };
+    process_file(zip_path, &bucket).await
+}
+
+async fn retry_upload(zip_path: PathBuf) {
+    for delay in UPLOAD_RETRY_DELAYS {
+        warn!(
+            "Retrying upload of {} in {}s",
+            zip_path.display(),
+            delay.as_secs()
+        );
+        tokio::time::sleep(delay).await;
+        if upload(&zip_path).await != UploadResult::Failed {
+            return;
+        }
+    }
+    error!(
+        "Giving up on uploading {} after {} retries; it stays in the core directory until the agent restarts",
+        zip_path.display(),
+        UPLOAD_RETRY_DELAYS.len()
+    );
+}
+
+async fn process_file(zip_path: &Path, bucket: &Bucket) -> UploadResult {
     info!("Uploading: {}", zip_path.display());
 
-    let f = File::open(zip_path).expect("no file found");
+    let f = match File::open(zip_path) {
+        Ok(v) => v,
+        Err(e) => {
+            error!("Failed to open {}: {}", zip_path.display(), e);
+            return UploadResult::Skipped;
+        }
+    };
 
-    match f.try_lock(FileLockMode::Shared) {
+    match AdvisoryFileLock::try_lock(&f, FileLockMode::Shared) {
         Ok(_) => { /* If we can lock then we are ok */ }
         Err(e) => {
             let l_inotify = env::var("USE_INOTIFY")
@@ -303,46 +365,68 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) {
             } else {
                 error!("File locked on INotify shouldn't happen as we are waiting for file close events.\nPlease recycling pod to perform sweep\n{}", e);
             }
-            return;
+            return UploadResult::Skipped;
         }
     }
 
-    let metadata = fs::metadata(zip_path).expect("unable to read metadata");
-    info!("zip size is {}", metadata.len());
+    match fs::metadata(zip_path) {
+        Ok(v) => info!("zip size is {}", v.len()),
+        Err(e) => {
+            error!("Failed to read metadata of {}: {}", zip_path.display(), e);
+            return UploadResult::Skipped;
+        }
+    };
     let path_str = match zip_path.to_str() {
         Some(v) => v,
         None => {
             error!("Failed to extract path");
-            return;
+            return UploadResult::Skipped;
         }
     };
-    let upload_file_name: &str = match zip_path.file_name().unwrap().to_str() {
+    let upload_file_name: &str = match zip_path.file_name().and_then(|n| n.to_str()) {
         Some(v) => v,
         None => {
             error!("Failed to get file name for upload");
-            return;
+            return UploadResult::Skipped;
         }
     };
 
-    let mut fasync = tokio::fs::File::open(zip_path)
-        .await
-        .expect("file was removed");
+    let mut fasync = match tokio::fs::File::open(zip_path).await {
+        Ok(v) => v,
+        Err(e) => {
+            error!("Failed to open {}: {}", zip_path.display(), e);
+            return UploadResult::Skipped;
+        }
+    };
 
     let code = match bucket
-        .put_object_stream(&mut fasync, upload_file_name)
+        .put_object_stream_builder(upload_file_name)
+        .with_max_concurrent_chunks(UPLOAD_PARTS_IN_FLIGHT)
+        .execute_stream(&mut fasync)
         .await
     {
         Ok(v) => v,
         Err(e) => {
             error!("Upload Failed {}", e);
-            return;
+            return UploadResult::Failed;
         }
     };
+    // rust-s3 0.38 turns error responses into Err, but older versions
+    // returned some as Ok (and 0.31 deleted cores that way), so only delete
+    // the file, the only copy, after a 2xx.
+    if !(200..300).contains(&code.status_code()) {
+        error!(
+            "Upload Failed for {}: S3 returned status_code {}",
+            upload_file_name,
+            code.status_code()
+        );
+        return UploadResult::Failed;
+    }
     match fs::remove_file(path_str) {
         Ok(v) => v,
         Err(e) => {
             error!("File delete failed: {}", e);
-            return;
+            return UploadResult::Uploaded;
         }
     };
     info!(
@@ -350,9 +434,10 @@ async fn process_file(zip_path: &Path, bucket: &Bucket) {
         code.status_code(),
         code.uploaded_bytes()
     );
+    UploadResult::Uploaded
 }
 
-fn get_bucket() -> Result<Bucket, anyhow::Error> {
+fn get_bucket() -> Result<Box<Bucket>, anyhow::Error> {
     let s3_access_key = env::var("S3_ACCESS_KEY").unwrap_or_default();
     let s3_secret = env::var("S3_SECRET").unwrap_or_default();
     let s3_bucket_name = env::var("S3_BUCKET_NAME").unwrap_or_default();

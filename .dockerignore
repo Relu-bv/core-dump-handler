@@ -6,3 +6,4 @@ integration/
 migrations/
 charts/
 assets/
+rust-toolchain.toml

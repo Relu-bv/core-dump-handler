@@ -26,8 +26,13 @@ ENV PATH=/root/.cargo/bin:${PATH}
 
 RUN cargo build --release
 
-RUN curl -L https://github.com/kubernetes-sigs/cri-tools/releases/download/v1.22.0/crictl-v1.22.0-linux-amd64.tar.gz --output crictl-v1.22.0-linux-amd64.tar.gz
-RUN tar zxvf crictl-v1.22.0-linux-amd64.tar.gz
+# The previously bundled crictl v1.22.0 only speaks the removed CRI v1alpha2
+# API, so it can't query containerd on CRI-v1-only nodes (e.g. AL2023) and
+# every capture loses its pod metadata. Keep this close to the clusters'
+# Kubernetes minor version.
+ARG CRICTL_VERSION=v1.37.0
+RUN curl -fL https://github.com/kubernetes-sigs/cri-tools/releases/download/${CRICTL_VERSION}/crictl-${CRICTL_VERSION}-linux-amd64.tar.gz --output crictl-${CRICTL_VERSION}-linux-amd64.tar.gz
+RUN tar zxvf crictl-${CRICTL_VERSION}-linux-amd64.tar.gz
 
 FROM registry.access.redhat.com/ubi8/ubi-minimal
 

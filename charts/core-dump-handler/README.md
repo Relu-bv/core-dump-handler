@@ -1,5 +1,7 @@
 # Core Dump Handler
 
+> **Note:** chart versions **10.0.0 and later** are released by [Relu](https://github.com/Relu-bv/core-dump-handler), which maintains this fork of IBM's core-dump-handler. Versions **9.0.0 and earlier** are IBM's original releases, which use the images on quay.io/icdh.
+
 This helm chart is designed to deploy functionality that automatically saves core dumps from any public cloud kubernetes service provider or [RedHat OpenShift Kubernetes Service](https://cloud.ibm.com/kubernetes/catalog/create?platformType=openshift) to an S3 compatible storage service.
 
 ## Prerequisites
@@ -13,23 +15,24 @@ A [CRIO](https://cri-o.io/) compatible container runtime on the kubernetes hosts
 ## Installing the Chart
 
 ```
-helm repo add core-dump-handler https://ibm.github.io/core-dump-handler/
-
-helm install core-dump-handler . --create-namespace --namespace observe \
+helm install core-dump-handler oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 \
+--create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
 --set daemonset.s3BucketName=XXX --set daemonset.s3Region=XXX
 ```
 
 Where the `--set` options are configuration for your S3 protocol compatible provider
 
-For the following providers an additional option of values should be provided using the `--values` flag
+For the following providers an additional option of values should be provided using the `--values` flag. The values files ship inside the chart, so pull it first.
 
 e.g.
 ```
-helm install core-dump-handler . --create-namespace --namespace observe \
+helm pull oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 --untar
+
+helm install core-dump-handler ./core-dump-handler --create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
 --set daemonset.s3BucketName=XXX --set daemonset.s3Region=XXX \
---values values.aws.yaml
+--values core-dump-handler/values.aws.yaml
 ```
 
 <table><thead><td>Provider</td><td>Product</td><td>Values</td></thead>
@@ -206,7 +209,7 @@ The agent pod has the following environment variables and these are all set by t
     "unix:///run/containerd/containerd.sock" (Default): This is the default for most containerd nodes
     "unix:///var/run/dockershim.sock": Should match most nodes that still use dockershim
 
-* COMP_FILENAME_TEMPLATE - Defines the template that generates the filename using [tinytemplate](https://crates.io/crates/tinytemplate#quickstart) and the [params object](https://github.com/IBM/core-dump-handler/blob/main/core-dump-composer/src/config.rs#L29)
+* COMP_FILENAME_TEMPLATE - Defines the template that generates the filename using [tinytemplate](https://crates.io/crates/tinytemplate#quickstart) and the [params object](../../core-dump-composer/src/config.rs)
 
 * DEPLOY_CRIO_CONFIG - Defines whether the agent should deploy a crictl config to the host
 
@@ -216,6 +219,8 @@ The agent pod has the following environment variables and these are all set by t
 * HOST_DIR - The path on the host node that is used to copy files and deploy the composer.
 
     Defaults to /var/mnt/core-dump-handler as that is the only writable location on some providers.
+
+    The kernel keeps at most 127 bytes of core_pattern, which contains this path and the core directory (115 bytes with the defaults). The agent won't start if the pattern is longer.
 * SUID_DUMPABLE - Sets the fs.suid_dumpable kernel tunable on the host. 
 
     Defaults to 2.
@@ -223,7 +228,7 @@ The agent pod has the following environment variables and these are all set by t
 
     false (Default): Most hosts will already have crictl installed on the node.
 
-    true : will deploy v1.22 version of crictl
+    true : will deploy the crictl bundled in the image (v1.37.0 by default)
 * S3_ACCESS_KEY - The S3 access key for the bucket that will be uploaded to
 * S3_SECRET - The secret that is used along with the access key
 * S3_BUCKET_NAME - The name of the bucket to upload files too
@@ -233,7 +238,6 @@ The agent pod has the following environment variables and these are all set by t
   
   e.g. --set S3_REGION=host.mycloud.com 
 
-  See https://github.com/IBM/core-dump-handler/issues/124 for further discussion. 
 * VENDOR - Some older hosts may require targeted builds for the composer.
 
     default(Default) - A RHEL8 build
@@ -326,8 +330,11 @@ Daemonset
 
     Set to false if you are using an external secrets managment system (Default true)
 
-* s3AccessKey : Maps to the S3_ACCESS_KEY enviroment variable
-* s3Secret : Maps to the S3_SECRET enviroment variable
+* s3AccessKey : Maps to the S3_ACCESS_KEY enviroment variable (Default "")
+* s3Secret : Maps to the S3_SECRET enviroment variable (Default "")
+
+    Leave both empty to use the agent's default credential chain instead of static keys, e.g. IRSA on EKS by setting `serviceAccount.annotations."eks.amazonaws.com/role-arn"`
+
 * s3BucketName : Maps to the S3_BUCKET_NAME enviroment variable
 * 3Region : Maps to the S3_REGION enviroment variable
 * extraEnvVars: Option for passing additional configuration to the agent such as endpoint properties.
