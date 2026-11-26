@@ -13,24 +13,24 @@ A [CRIO](https://cri-o.io/) compatible container runtime on the kubernetes hosts
 ## Installing the Chart
 
 ```
-git clone https://github.com/Relu-bv/core-dump-handler.git
-cd core-dump-handler/charts/core-dump-handler
-
-helm install core-dump-handler . --create-namespace --namespace observe \
+helm install core-dump-handler oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 \
+--create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
 --set daemonset.s3BucketName=XXX --set daemonset.s3Region=XXX
 ```
 
 Where the `--set` options are configuration for your S3 protocol compatible provider
 
-For the following providers an additional option of values should be provided using the `--values` flag
+For the following providers an additional option of values should be provided using the `--values` flag. The values files ship inside the chart, so pull it first.
 
 e.g.
 ```
-helm install core-dump-handler . --create-namespace --namespace observe \
+helm pull oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 --untar
+
+helm install core-dump-handler ./core-dump-handler --create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
 --set daemonset.s3BucketName=XXX --set daemonset.s3Region=XXX \
---values values.aws.yaml
+--values core-dump-handler/values.aws.yaml
 ```
 
 <table><thead><td>Provider</td><td>Product</td><td>Values</td></thead>

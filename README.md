@@ -2,7 +2,7 @@
 
 > **Note:** This is a fork of IBM's core-dump-handler, maintained by [Relu](https://github.com/Relu-bv). IBM no longer maintains the project, and the original repository (github.com/IBM/core-dump-handler) is no longer available. This fork continues from upstream commit c315d2d7 (v9.0.0, 2024-11-12) and keeps its history. It is not affiliated with or endorsed by IBM. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley), and credit for the original work goes to IBM and the original authors.
 >
-> This fork doesn't publish container images or a Helm chart repository yet. Install the chart from a clone of this repository. Its default image is still the upstream one on quay.io/icdh, which doesn't include this fork's fixes.
+> From v10.0.0, this fork publishes the image at `ghcr.io/relu-bv/core-dump-handler` (linux/amd64 and linux/arm64) and the Helm chart at `oci://ghcr.io/relu-bv/charts/core-dump-handler`. The images on quay.io/icdh are the original project's and don't include this fork's fixes.
 
 This helm chart is designed to deploy functionality that automatically saves core dumps from most public cloud kubernetes service providers and private kubernetes instances to an S3 compatible storage service.
 
@@ -167,7 +167,7 @@ helm delete core-dump-handler -n observe
 
 ## Build and Deploy a Custom Version
 
-1. Build the image `docker build -t YOUR_TAG_NAME .`
+1. Build the image `docker build -f musl.Dockerfile -t YOUR_TAG_NAME .`
 
 2. Push the image to your container registry
 

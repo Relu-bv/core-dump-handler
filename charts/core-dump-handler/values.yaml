@@ -1,9 +1,10 @@
 replicaCount: 1
 
 image:
-  registry: quay.io
-  repository: icdh/core-dump-handler
-  tag: v9.0.0
+  registry: ghcr.io
+  repository: relu-bv/core-dump-handler
+  # Defaults to the chart's appVersion.
+  tag: ""
   pullPolicy: Always
   pullSecrets: []
   request_mem: "64Mi"
