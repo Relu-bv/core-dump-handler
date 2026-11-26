@@ -52,8 +52,10 @@ daemonset:
   includeCrioExe: false
   # S3 access
   manageStoreSecret: true
-  s3AccessKey: XXX
-  s3Secret: XXX
+  # Leave both empty to use the agent's default credential chain instead of
+  # static keys, e.g. IRSA via a role annotation on the service account.
+  s3AccessKey: ""
+  s3Secret: ""
   s3BucketName: XXX
   s3Region: XXX
   extraEnvVars: ""

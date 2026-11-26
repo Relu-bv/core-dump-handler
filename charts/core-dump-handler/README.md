@@ -326,8 +326,11 @@ Daemonset
 
     Set to false if you are using an external secrets managment system (Default true)
 
-* s3AccessKey : Maps to the S3_ACCESS_KEY enviroment variable
-* s3Secret : Maps to the S3_SECRET enviroment variable
+* s3AccessKey : Maps to the S3_ACCESS_KEY enviroment variable (Default "")
+* s3Secret : Maps to the S3_SECRET enviroment variable (Default "")
+
+    Leave both empty to use the agent's default credential chain instead of static keys, e.g. IRSA on EKS by setting `serviceAccount.annotations."eks.amazonaws.com/role-arn"`
+
 * s3BucketName : Maps to the S3_BUCKET_NAME enviroment variable
 * 3Region : Maps to the S3_REGION enviroment variable
 * extraEnvVars: Option for passing additional configuration to the agent such as endpoint properties.
