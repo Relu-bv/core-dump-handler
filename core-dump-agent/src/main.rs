@@ -19,6 +19,8 @@ use std::time::Duration;
 use thiserror::Error;
 use tokio_cron_scheduler::{Job, JobScheduler};
 
+mod core_pattern;
+
 #[allow(dead_code)]
 struct Storage {
     name: String,
@@ -103,6 +105,10 @@ async fn main() -> Result<(), anyhow::Error> {
         env::current_dir().unwrap().display()
     );
 
+    // Check the pattern fits before changing anything on the host.
+    let pattern =
+        core_pattern::core_pattern(&format!("{host_location}/{CDC_NAME}"), &core_dir_command)?;
+
     if deploy_crio_config == "true" {
         generate_crio_config(host_location)?;
     }
@@ -114,9 +120,7 @@ async fn main() -> Result<(), anyhow::Error> {
     apply_sysctl(
         "kernel.core_pattern",
         format!("{host_location}/core_pattern.bak").as_str(),
-        format!(
-            "|{host_location}/{CDC_NAME} -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_dir_command} -h=%h -E=%E -P=%P")
-        .as_str(),
+        &pattern,
     )?;
     apply_sysctl(
         "kernel.core_pipe_limit",

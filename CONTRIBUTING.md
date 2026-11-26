@@ -116,7 +116,7 @@ For a list of the maintainers, see the [CONTRIBUTORS.md](CONTRIBUTORS.md) page.
 
 ### Continuous integration
 
-Workflows don't run automatically for pull requests from forks. After reviewing your change, a maintainer runs CI by pushing your branch to this repository.
+Workflows don't run automatically for pull requests from forks. After reviewing your change, a maintainer copies your branch into this repository and opens a pull request from it, which runs CI.
 
 ## Releasing
 

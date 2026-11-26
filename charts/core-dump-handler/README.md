@@ -219,6 +219,8 @@ The agent pod has the following environment variables and these are all set by t
 * HOST_DIR - The path on the host node that is used to copy files and deploy the composer.
 
     Defaults to /var/mnt/core-dump-handler as that is the only writable location on some providers.
+
+    The kernel keeps at most 127 bytes of core_pattern, which contains this path and the core directory (115 bytes with the defaults). The agent won't start if the pattern is longer.
 * SUID_DUMPABLE - Sets the fs.suid_dumpable kernel tunable on the host. 
 
     Defaults to 2.
