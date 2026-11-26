@@ -1,4 +1,5 @@
 use std::env;
+use std::fs;
 use std::process::{Command, Stdio};
 
 #[test]
@@ -68,5 +69,8 @@ fn timeout_scenario() -> Result<(), std::io::Error> {
     println!("{}", String::from_utf8_lossy(&cdc.stdout));
     println!("{}", String::from_utf8_lossy(&cdc.stderr));
     assert_eq!(32, *&cdc.status.code().unwrap());
+    // Whatever the composer wrote before timing out would otherwise be counted
+    // by the next test that reads ./output.
+    fs::remove_dir_all("./output")?;
     Ok(())
 }
