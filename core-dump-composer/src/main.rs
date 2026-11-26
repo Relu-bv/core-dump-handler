@@ -19,6 +19,7 @@ use zip::write::FileOptions;
 use zip::ZipWriter;
 
 mod config;
+mod container;
 mod events;
 mod logging;
 
@@ -54,6 +55,10 @@ fn handle(mut cc: config::CoreConfig) -> Result<(), anyhow::Error> {
     );
 
     info!("Set logfile to: {:?}", &log_path);
+    match &cc.container_id {
+        Some(id) => info!("Crashing process runs in container {}", id),
+        None => debug!("No container ID found for the crashing process"),
+    }
     debug!("Creating dump for {}", cc.get_templated_name());
 
     let l_crictl_config_path = cc.crictl_config_path.clone();

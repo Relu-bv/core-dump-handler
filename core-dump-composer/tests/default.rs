@@ -46,6 +46,12 @@ fn default_scenario() -> Result<(), std::io::Error> {
         .unwrap();
 
     let cdc = Command::new("../target/debug/core-dump-composer")
+        .env(
+            "OVERRIDE_PROC_FOLDER_PATH",
+            format!("{}/mocks/proc", current_dir.display()),
+        )
+        .arg("-P")
+        .arg("117")
         .arg("-c")
         .arg("1000000000")
         .arg("-e")
@@ -115,6 +121,15 @@ fn default_scenario() -> Result<(), std::io::Error> {
             assert!(path
                 .to_string()
                 .contains("!target!debug!core-dump-composer"));
+
+            // From mocks/proc/117/cgroup; matches the container in ps-info.json.
+            let container_id = json
+                .get("container_id")
+                .expect("dump-info.json should have container_id key");
+            assert_eq!(
+                "4bd48d7c6a03cd94a0e95e97011ed5d2ca72045723a5ed55da06fd54eff32b0a",
+                container_id
+            );
         }
         if current_path.contains("image-info.json") {
             let l_current_path = current_path.clone();

@@ -85,6 +85,17 @@ fn basic() -> Result<(), std::io::Error> {
     let suid_dumpable_content = fs::read_to_string(&suid_dumpable).unwrap();
     assert_eq!(suid_dumpable_content, "0".to_string());
 
+    // The mock sysctl records every value the agent writes.
+    let sysctl_writes = fs::read_to_string(format!("{}/sysctl-writes", &home_path)).unwrap();
+    let expected_pattern = format!(
+        "kernel.core_pattern=|{home_path}/cdc -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_path} -h=%h -E=%E -P=%P"
+    );
+    assert!(
+        sysctl_writes.lines().any(|l| l == expected_pattern),
+        "core_pattern not written as expected:\n{}",
+        sysctl_writes
+    );
+
     let env_file = format!("{}/{}", &home_path, ".env");
     let env_content = fs::read_to_string(&env_file).unwrap();
     assert!(env_content.contains("LOG_LEVEL=debug"));

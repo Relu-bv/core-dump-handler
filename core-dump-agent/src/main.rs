@@ -116,7 +116,7 @@ async fn main() -> Result<(), anyhow::Error> {
         "kernel.core_pattern",
         format!("{host_location}/core_pattern.bak").as_str(),
         format!(
-            "|{host_location}/{CDC_NAME} -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_dir_command} -h=%h -E=%E")
+            "|{host_location}/{CDC_NAME} -c=%c -e=%e -p=%p -s=%s -t=%t -d={core_dir_command} -h=%h -E=%E -P=%P")
         .as_str(),
     )?;
     apply_sysctl(

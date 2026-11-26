@@ -32,6 +32,7 @@ pub struct CoreConfig {
     pub os_hostname: String,
     pub filename_template: String,
     pub params: CoreParams,
+    pub container_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -60,6 +61,8 @@ struct DumpInfo<'a> {
     signal: &'a str,
     node_hostname: &'a str,
     path: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    container_id: Option<&'a str>,
 }
 
 static DEFAULT_TEMPLATE: &str = "{uuid}-dump-{timestamp}-{hostname}-{exe_name}-{pid}-{signal}";
@@ -162,7 +165,11 @@ impl CoreConfig {
         let event_location = PathBuf::from(
             env::var("EVENT_DIRECTORY").unwrap_or_else(|_| format!("{base_path_str}/events")),
         );
+        let container_id = matches
+            .value_of("global-pid")
+            .and_then(|pid| crate::container::read_container_id(&system_proc_folder_path, pid));
         Ok(CoreConfig {
+            container_id,
             log_level,
             pod_selector_label,
             ignore_crio,
@@ -186,9 +193,8 @@ impl CoreConfig {
     }
 
     pub fn get_dump_info(&self) -> String {
-        // Serialize instead of formatting by hand: exe_name, hostname and
-        // pathname come from the crashing process and may contain quotes,
-        // backslashes or control characters.
+        // Serialize, don't format by hand: exe_name, hostname and pathname come
+        // from the crashing process and may contain quotes or control characters.
         let info = DumpInfo {
             uuid: self.params.uuid,
             dump_file: self.get_core_filename(),
@@ -199,6 +205,7 @@ impl CoreConfig {
             signal: &self.params.signal,
             node_hostname: &self.os_hostname,
             path: &self.params.pathname,
+            container_id: self.container_id.as_deref(),
         };
         serde_json::to_string(&info).expect("dump info contains only strings")
     }
@@ -356,6 +363,14 @@ pub fn try_get_matches() -> clap::Result<ArgMatches> {
                 .required(false)
                 .takes_value(true)
                 .help("Hostname (same as nodename returned by uname(2))"),
+        )
+        .arg(
+            Arg::new("global-pid")
+                .short('P')
+                .long("global-pid")
+                .required(false)
+                .takes_value(true)
+                .help("PID of dumped process, as seen in the initial PID namespace."),
         )
         .arg(
             Arg::new("timeout")
