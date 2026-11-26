@@ -1,8 +1,10 @@
 # Core Dump Handler
 
-> **Note:** This is a fork of IBM's core-dump-handler, maintained by [Relu](https://github.com/Relu-bv). IBM no longer maintains the project, and the original repository (github.com/IBM/core-dump-handler) is no longer available. This fork continues from upstream commit c315d2d7 (v9.0.0, 2024-11-12) and keeps its history. It is not affiliated with or endorsed by IBM. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley), and credit for the original work goes to IBM and the original authors.
+> **Note:** **v10.0.0 and later** are released by [Relu](https://github.com/Relu-bv) from this repository. **v9.0.0 and earlier** are IBM's original releases.
 >
-> From v10.0.0, this fork publishes the image at `ghcr.io/relu-bv/core-dump-handler` (linux/amd64 and linux/arm64) and the Helm chart at `oci://ghcr.io/relu-bv/charts/core-dump-handler`. The images on quay.io/icdh are the original project's and don't include this fork's fixes.
+> IBM no longer maintains the project, and the original repository (github.com/IBM/core-dump-handler) is no longer available. This fork continues from its last commit, c315d2d7 (v9.0.0, 2024-11-12), and keeps its history. It is not affiliated with or endorsed by IBM. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley), and credit for the original work goes to IBM and the original authors.
+>
+> Relu's releases publish the image at `ghcr.io/relu-bv/core-dump-handler` (linux/amd64 and linux/arm64) and the Helm chart at `oci://ghcr.io/relu-bv/charts/core-dump-handler`. The images on quay.io/icdh are IBM's releases, up to v9.0.0, and don't include this fork's fixes.
 
 This helm chart is designed to deploy functionality that automatically saves core dumps from most public cloud kubernetes service providers and private kubernetes instances to an S3 compatible storage service.
 

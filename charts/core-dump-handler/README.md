@@ -1,5 +1,7 @@
 # Core Dump Handler
 
+> **Note:** chart versions **10.0.0 and later** are released by [Relu](https://github.com/Relu-bv/core-dump-handler), which maintains this fork of IBM's core-dump-handler. Versions **9.0.0 and earlier** are IBM's original releases, which use the images on quay.io/icdh.
+
 This helm chart is designed to deploy functionality that automatically saves core dumps from any public cloud kubernetes service provider or [RedHat OpenShift Kubernetes Service](https://cloud.ibm.com/kubernetes/catalog/create?platformType=openshift) to an S3 compatible storage service.
 
 ## Prerequisites

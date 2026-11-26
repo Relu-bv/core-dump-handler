@@ -1,6 +1,8 @@
 # Contributors
 
-Maintainers 
+Since v10.0.0 the project is maintained by [Relu](https://github.com/Relu-bv).
+
+Original maintainers, up to v9.0.0:
 
 | Name                         | GitHub                                                           | Social                                                        |
 | :--------------------------- | :--------------------------------------------------------------- | :------------------------------------------------------------ |

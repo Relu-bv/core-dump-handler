@@ -24,4 +24,4 @@ Versions are expressed as x.y.z, where x is the major version, y is the minor ve
 
 Only the most recent release is supported. Fixes go into the next release and are not back-ported.
 
-The images the original project published on quay.io/icdh are no longer maintained and don't receive fixes from this repository.
+This repository's releases start at v10.0.0. v9.0.0 and earlier are IBM's original releases: they aren't supported here, and their images on quay.io/icdh don't receive fixes from this repository.

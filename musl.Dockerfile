@@ -31,7 +31,8 @@ FROM docker.io/library/alpine:${ALPINE_VERSION}
 
 LABEL org.opencontainers.image.source="https://github.com/Relu-bv/core-dump-handler" \
       org.opencontainers.image.description="Saves core dumps from Kubernetes nodes to S3 compatible storage" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.vendor="Relu"
 
 RUN apk add --no-cache procps
 
