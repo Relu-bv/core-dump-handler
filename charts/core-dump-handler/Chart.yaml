@@ -6,7 +6,7 @@ keywords:
   - post-mortem
   - observability
 sources:
-  - https://github.com/ibm/core-dump-handler
+  - https://github.com/Relu-bv/core-dump-handler
 
 type: application
 
@@ -14,18 +14,11 @@ version: v9.0.0
 
 appVersion: "v9.0.0"
 
-icon: https://raw.githubusercontent.com/No9/core-dump-handler/master/assets/handle-with-care-svgrepo-com.svg
+icon: https://raw.githubusercontent.com/Relu-bv/core-dump-handler/main/assets/handle-with-care-svgrepo-com.svg
 
 maintainers:
-  - name: No9
-    email: anton@venshare.com
-    url: https://github.com/No9/
-  - name: timbuchwaldt
-    email: tim@buchwaldt.ws
-    url: https://github.com/timbuchwaldt/
-  - name: tjungblu
-    email: thomas.jungblut@redhat.com
-    url: https://blog.thomasjungblut.com/
+  - name: Relu-bv
+    url: https://github.com/Relu-bv
 
 annotations:
   artifacthub.io/changes: |
@@ -48,6 +41,3 @@ annotations:
     - name: core-dump-handler
       image: quay.io/icdh/core-dump-handler:v9.0.0
   artifacthub.io/license: MIT
-  artifacthub.io/signKey: |
-    fingerprint: BED079E67FD431E45301B1C9949E671B46AC8A34
-    url: https://keybase.io/antonwhalley/pgp_keys.asc

@@ -13,7 +13,8 @@ A [CRIO](https://cri-o.io/) compatible container runtime on the kubernetes hosts
 ## Installing the Chart
 
 ```
-helm repo add core-dump-handler https://ibm.github.io/core-dump-handler/
+git clone https://github.com/Relu-bv/core-dump-handler.git
+cd core-dump-handler/charts/core-dump-handler
 
 helm install core-dump-handler . --create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
@@ -206,7 +207,7 @@ The agent pod has the following environment variables and these are all set by t
     "unix:///run/containerd/containerd.sock" (Default): This is the default for most containerd nodes
     "unix:///var/run/dockershim.sock": Should match most nodes that still use dockershim
 
-* COMP_FILENAME_TEMPLATE - Defines the template that generates the filename using [tinytemplate](https://crates.io/crates/tinytemplate#quickstart) and the [params object](https://github.com/IBM/core-dump-handler/blob/main/core-dump-composer/src/config.rs#L29)
+* COMP_FILENAME_TEMPLATE - Defines the template that generates the filename using [tinytemplate](https://crates.io/crates/tinytemplate#quickstart) and the [params object](../../core-dump-composer/src/config.rs)
 
 * DEPLOY_CRIO_CONFIG - Defines whether the agent should deploy a crictl config to the host
 
@@ -223,7 +224,7 @@ The agent pod has the following environment variables and these are all set by t
 
     false (Default): Most hosts will already have crictl installed on the node.
 
-    true : will deploy v1.22 version of crictl
+    true : will deploy the crictl bundled in the image (v1.35.0 by default)
 * S3_ACCESS_KEY - The S3 access key for the bucket that will be uploaded to
 * S3_SECRET - The secret that is used along with the access key
 * S3_BUCKET_NAME - The name of the bucket to upload files too
@@ -233,7 +234,6 @@ The agent pod has the following environment variables and these are all set by t
   
   e.g. --set S3_REGION=host.mycloud.com 
 
-  See https://github.com/IBM/core-dump-handler/issues/124 for further discussion. 
 * VENDOR - Some older hosts may require targeted builds for the composer.
 
     default(Default) - A RHEL8 build

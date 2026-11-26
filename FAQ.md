@@ -34,9 +34,9 @@ It's strongly recommended that you maintain the upload pattern of moving the cor
 
 This scenario is possible but the following aspects need consideration:
 
-1. The upload functionality needs to be disabled by commenting out the `schedule` and `interval` properties and setting the `useINotify` to be `false`. See [main.rs](https://github.com/IBM/core-dump-handler/blob/main/core-dump-agent/src/main.rs#L153) for the details.
+1. The upload functionality needs to be disabled by commenting out the `schedule` and `interval` properties and setting the `useINotify` to be `false`. See [main.rs](core-dump-agent/src/main.rs) for the details.
 
-    e.g. [values.yaml](https://github.com/IBM/core-dump-handler/blob/main/charts/core-dump-handler/values.yaml#L30)
+    e.g. [values.yaml](charts/core-dump-handler/values.yaml)
     ```yaml
     # interval: 60000
     # schedule: "* * * * * *"
@@ -46,7 +46,7 @@ This scenario is possible but the following aspects need consideration:
 
 2. File Locks need to be honoured.
 
-    The core dump composer uses [libc flock](https://man7.org/linux/man-pages/man2/flock.2.html) in the [advisory-lock-rs project](https://github.com/topecongiro/advisory-lock-rs/blob/master/src/unix.rs#L61) and the agent then trys to [obtain a shared lock](https://github.com/IBM/core-dump-handler/blob/main/core-dump-agent/src/main.rs#L296) to ensure that the file isn't still being written to when an upload is attempted.
+    The core dump composer uses [libc flock](https://man7.org/linux/man-pages/man2/flock.2.html) in the [advisory-lock-rs project](https://github.com/topecongiro/advisory-lock-rs/blob/master/src/unix.rs#L61) and the agent then trys to [obtain a shared lock](core-dump-agent/src/main.rs) to ensure that the file isn't still being written to when an upload is attempted.
 
     Your own uploader should respect these semantics.
 
@@ -56,9 +56,9 @@ This scenario is possible but the following aspects need consideration:
     manageStoreSecret: true
     ```
 
-4. Your custom uploader should probably be configured and deployed outside of the core-dump-handler in order to facilitate upgrading the project in your environment. But if there is a hard requirement to integrate into this tool then please add a note to the [operator project](https://github.com/IBM/core-dump-operator/issues/1).
+4. Your custom uploader should probably be configured and deployed outside of the core-dump-handler in order to facilitate upgrading the project in your environment. But if there is a hard requirement to integrate into this tool then please [open an issue](https://github.com/Relu-bv/core-dump-handler/issues).
 
-5. To assist in the configuration of the you custom container consider using the [pvc](https://github.com/IBM/core-dump-handler/blob/main/charts/core-dump-handler/templates/core-storage-pvc.yaml) and [pv](https://github.com/IBM/core-dump-handler/blob/main/charts/core-dump-handler/templates/core-storage-pv.yaml) configuration that is provided as part of this project but ensure that you change the names.
+5. To assist in the configuration of the you custom container consider using the [pvc](charts/core-dump-handler/templates/core-storage-pvc.yaml) and [pv](charts/core-dump-handler/templates/core-storage-pv.yaml) configuration that is provided as part of this project but ensure that you change the names.
 
 ## Why is my core dump or information is truncated?
 
@@ -121,7 +121,7 @@ Or by passing the following option when you deploy the chart:
 --set manageStoreSecret=false
 ```
 
-Ensure that your secrets manager has layed out your secret as defined in the [secrets.yaml](https://github.com/IBM/core-dump-handler/blob/main/charts/core-dump-handler/templates/secrets.yaml) template.
+Ensure that your secrets manager has layed out your secret as defined in the [secrets.yaml](charts/core-dump-handler/templates/secrets.yaml) template.
 
 ```yaml
 apiVersion: v1
@@ -139,7 +139,7 @@ stringData:
 ## How do I use the custom endpoint?
 
 The custom endpoint feature is available to connect to certain object stores that require it.
-The agent checks for the [S3_ENDPOINT environment variable](https://github.com/IBM/core-dump-handler/blob/main/core-dump-agent/src/main.rs#L357) and if it's present it creates a [Custom Region Struct](https://durch.github.io/rust-s3/s3/enum.Region.html#variant.Custom) with the value along with that of the s3Region. 
+The agent checks for the [S3_ENDPOINT environment variable](core-dump-agent/src/main.rs) and if it's present it creates a [Custom Region Struct](https://durch.github.io/rust-s3/s3/enum.Region.html#variant.Custom) with the value along with that of the s3Region. 
 
 The `S3_ENDPOINT` environment variable is set using the `extraEnvVars` property in `values.yaml`
 
@@ -154,4 +154,6 @@ extraEnvVars: |
 
 Core dump handler trys to find the container information for the crashing process based on the hostname of the pod. This works fine in most scenarios but when pods are created directly in multiple namespaces or the same Statefulsets are created in the same namespaces.
 
-The current recommendation is to create a unique name in both of those scenarios. [See issue 115](https://github.com/IBM/core-dump-handler/issues/115)
+The current recommendation is to create a unique name in both of those scenarios.
+
+Images built from this repository also write a `container_id` to `dump-info.json`, read from the crashing process's cgroup, which identifies the container regardless of the hostname. It's only present when a container ID is found, and the upstream images on quay.io/icdh don't write it.

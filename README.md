@@ -1,13 +1,12 @@
 # Core Dump Handler
 
-> **Note:** This repository is a copy of IBM's core-dump-handler, formerly at github.com/IBM/core-dump-handler and no longer available there. It was taken at upstream commit c315d2d7 (v9.0.0, 2024-11-12), and the history up to that commit is kept. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley). Credit goes to IBM and the original authors.
+> **Note:** This is a fork of IBM's core-dump-handler, maintained by [Relu](https://github.com/Relu-bv). IBM no longer maintains the project, and the original repository (github.com/IBM/core-dump-handler) is no longer available. This fork continues from upstream commit c315d2d7 (v9.0.0, 2024-11-12) and keeps its history. It is not affiliated with or endorsed by IBM. The project is licensed under the MIT License (see [LICENSE](LICENSE); Copyright (c) 2020 Anton Whalley), and credit for the original work goes to IBM and the original authors.
+>
+> This fork doesn't publish container images or a Helm chart repository yet. Install the chart from a clone of this repository. Its default image is still the upstream one on quay.io/icdh, which doesn't include this fork's fixes.
 
 This helm chart is designed to deploy functionality that automatically saves core dumps from most public cloud kubernetes service providers and private kubernetes instances to an S3 compatible storage service.
 
-[![build status](https://github.com/ibm/core-dump-handler/workflows/CI/badge.svg)](https://github.com/ibm/core-dump-handler/actions)
-[![Docker Repository on Quay](https://quay.io/repository/icdh/core-dump-handler/status "Docker Repository on Quay")](https://quay.io/repository/icdh/core-dump-handler)
-[![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/5827/badge)](https://bestpractices.coreinfrastructure.org/projects/5827)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/core-dump-handler)](https://artifacthub.io/packages/search?repo=core-dump-handler)
+[![build status](https://github.com/Relu-bv/core-dump-handler/actions/workflows/validate.yaml/badge.svg)](https://github.com/Relu-bv/core-dump-handler/actions/workflows/validate.yaml)
 
 ## Contributions
 
@@ -26,11 +25,11 @@ and orientation.
 We pledge to act and interact in ways that contribute to an open, welcoming,
 diverse, inclusive, and healthy community.
 
-[The full code of conduct is available here](./code-of-conduct.md)
+[The full code of conduct is available here](./CODE_OF_CONDUCT.md)
 
 ## Install
 
-[Please refer to the chart README.md for full details](https://github.com/IBM/core-dump-handler/blob/main/charts/core-dump-handler/README.md).
+[Please refer to the chart README.md for full details](charts/core-dump-handler/README.md).
 
 
 ## Kubernetes Service Compatibility
@@ -106,7 +105,7 @@ The chart deploys two processes:
 2. The **composer** handles the processing of a core dump and creating runtime, container coredump and image JSON documents from CRICTL and inserting them into a single zip file. The zip file is stored on the local file system of the node for the agent to upload.
 
 
-When you install the IBM Cloud Core Dump Handler Helm chart, the following Kubernetes resources are deployed into your Kubernetes cluster:
+When you install the Core Dump Handler Helm chart, the following Kubernetes resources are deployed into your Kubernetes cluster:
 
 - **Namespace**: A specific namespace is created to install the components into - defaults to ibm-observe
 
@@ -141,7 +140,7 @@ This chart deploys privileged kubernetes daemonset with the following implicatio
 5. Object storage keys are stored as secrets and used as environment variables in the daemonset
 
 ## Resources Required
-The IBM Cloud Core Dump Handler requires the following resources on each worker node to run successfully:
+The Core Dump Handler requires the following resources on each worker node to run successfully:
 - CPU: 0.2 vCPU
 - Memory: 128MB
 
@@ -198,7 +197,7 @@ or run the helm install command with the settings
 
 1. Currently only IBM Cloud ROKS and IKS are supported but we are happy to carry integration tests for other services but we can't run them before release.
 
-1. To run the integration tests build follow the [instructions for a custom build](https://github.com/IBM/core-dump-handler/#build-and-deploy-a-custom-version)
+1. To run the integration tests build follow the [instructions for a custom build](#build-and-deploy-a-custom-version)
 
 1. In the root of the project folder create a file called `.env` with the following configuration
 
