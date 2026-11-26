@@ -17,8 +17,13 @@ WORKDIR "/app-build"
 ENV PATH=/root/.cargo/bin:${PATH}
 RUN cargo build --verbose --release
 
-RUN curl -L https://github.com/kubernetes-sigs/cri-tools/releases/download/v1.22.0/crictl-v1.22.0-linux-$ARCH.tar.gz --output crictl-v1.22.0-linux-$ARCH.tar.gz
-RUN tar zxvf crictl-v1.22.0-linux-$ARCH.tar.gz
+# The previously bundled crictl v1.22.0 only speaks the removed CRI v1alpha2
+# API, so it can't query containerd on CRI-v1-only nodes (e.g. AL2023) and
+# every capture loses its pod metadata. Keep this close to the clusters'
+# Kubernetes minor version.
+ARG CRICTL_VERSION=v1.35.0
+RUN curl -fL https://github.com/kubernetes-sigs/cri-tools/releases/download/${CRICTL_VERSION}/crictl-${CRICTL_VERSION}-linux-$ARCH.tar.gz --output crictl-${CRICTL_VERSION}-linux-$ARCH.tar.gz
+RUN tar zxvf crictl-${CRICTL_VERSION}-linux-$ARCH.tar.gz
 
 FROM docker.io/alpine:3.15.4
 
