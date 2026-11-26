@@ -114,6 +114,16 @@ review to indicate acceptance.
 
 For a list of the maintainers, see the [CONTRIBUTORS.md](CONTRIBUTORS.md) page.
 
+### Continuous integration
+
+Workflows don't run automatically for pull requests from forks. After reviewing your change, a maintainer runs CI by pushing your branch to this repository.
+
+## Releasing
+
+1. Set the new version in `charts/core-dump-handler/Chart.yaml` (`version` without a `v`, `appVersion` with one) and in both crates' `Cargo.toml`, and describe the changes in the chart's `artifacthub.io/changes` annotation.
+1. Merge to `main`, then tag that commit `vX.Y.Z` (or `vX.Y.Z-rc.N` for a release candidate) and push the tag. Only repository admins can push release tags.
+1. The Release workflow checks the tag against `main` and those versions, then publishes the image to `ghcr.io/relu-bv/core-dump-handler` for linux/amd64 and linux/arm64, and the chart to `oci://ghcr.io/relu-bv/charts/core-dump-handler`.
+
 
 # Legal conditions
 
