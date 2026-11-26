@@ -11,16 +11,17 @@ use std::thread;
 use std::time::Duration;
 #[test]
 fn basic() -> Result<(), std::io::Error> {
-    // Currently this test creates two folders in the root of the core-dump-agent project.
-    // `vendor` acts as the container folder where everything is copied from
-    // Output acts as the folder that would be created on the host node.
+    // `vendor`, in the root of the core-dump-agent project, acts as the
+    // container folder everything is copied from. A short directory in /tmp
+    // acts as the host node's: core_pattern, which contains its path twice,
+    // must fit in the kernel's 127 bytes, and the checkout path may be long.
     let path = env::current_dir()?;
     println!("AGENT_TEST RootPath: {}", path.display());
     let local_path = format!("{}", path.display());
     let local_vendor_path = format!("{}/{}", path.display(), "vendor");
-    let host_path = format!("{}/{}", path.display(), "output");
-    let core_path = format!("{}/{}", path.display(), "output/cores");
-    let home_path = format!("{}/{}", path.display(), "output/home");
+    let host_path = format!("/tmp/cdh-basic-{}", std::process::id());
+    let core_path = format!("{host_path}/cores");
+    let home_path = format!("{host_path}/home");
     let mocks_path = format!("{}/{}", path.display(), "mocks/vendor");
     let sysctl_path = format!("{}/{}", path.display(), "mocks/sysctl");
     let options = CopyOptions::new();

@@ -2,7 +2,7 @@ use std::fs;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -81,7 +81,9 @@ fn wait_for(timeout: Duration, mut condition: impl FnMut() -> bool) -> bool {
 
 #[test]
 fn failed_upload_is_kept_and_retried() -> Result<(), std::io::Error> {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("upload-retry");
+    // Short, because core_pattern contains these paths and must fit in the
+    // kernel's 127 bytes; CARGO_TARGET_TMPDIR can be long on CI runners.
+    let root = PathBuf::from(format!("/tmp/cdh-upload-retry-{}", std::process::id()));
     if root.exists() {
         fs::remove_dir_all(&root)?;
     }
