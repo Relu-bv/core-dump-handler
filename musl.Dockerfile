@@ -7,8 +7,10 @@ ARG ALPINE_VERSION=3.24
 FROM docker.io/library/rust:${RUST_VERSION}-alpine${ALPINE_VERSION} AS builder
 
 # The agent's S3 client uses OpenSSL; link it statically so the binaries stay
-# static. At runtime it uses the CA bundle in the Alpine image.
-RUN apk add --no-cache curl musl-dev openssl-dev openssl-libs-static pkgconf
+# static. At runtime it uses the CA bundle in the Alpine image. Upgrade first
+# so the static OpenSSL has Alpine's latest fixes.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache curl musl-dev openssl-dev openssl-libs-static pkgconf
 ENV OPENSSL_STATIC=1
 
 WORKDIR /app-build
@@ -34,7 +36,10 @@ LABEL org.opencontainers.image.source="https://github.com/Relu-bv/core-dump-hand
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Relu"
 
-RUN apk add --no-cache procps
+# The base image's own packages (e.g. zlib, OpenSSL) can lag behind Alpine's
+# security fixes, so upgrade them at build time.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache procps
 
 WORKDIR "/app"
 COPY --from=builder /app-build/target/release/core-dump-agent ./
