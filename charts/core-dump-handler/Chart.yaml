@@ -24,6 +24,8 @@ annotations:
   artifacthub.io/changes: |
     - kind: security
       description: Escape untrusted values in dump-info.json. A crashing process could inject keys or produce invalid JSON through its name, hostname or executable path. Reported by IBM.
+    - kind: security
+      description: Upgrade the image's Alpine packages at build time, so it ships current fixes (e.g. zlib 1.4 and OpenSSL 3.5.9-r1 instead of the base image's older versions).
     - kind: fixed
       description: Bundle crictl v1.37.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
     - kind: fixed
