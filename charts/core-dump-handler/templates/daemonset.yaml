@@ -120,17 +120,17 @@ spec:
             exec:
               command: ["/app/core-dump-agent", "remove"]
       {{- range .Values.daemonset.sidecarContainers }}
-      - {{ with . -}}
+      {{- /* Sidecars share the agent's Bidirectional mounts, which need a
+      privileged container: merge the sidecar's own securityContext into
+      privileged: true rather than emitting a second securityContext key. */}}
+      - {{- toYaml (omit . "securityContext" "volumeMounts") | nindent 8 }}
         securityContext:
-          privileged: true
+          {{- toYaml (merge (dict "privileged" true) (.securityContext | default dict)) | nindent 10 }}
         volumeMounts:
           {{- include "core-dump-handler.daemonset.container.volumeMounts" $ | nindent 10 }}
-          {{- if  .volumeMounts -}}
-          {{- toYaml .volumeMounts | nindent 10 }}
+          {{- with .volumeMounts }}
+          {{- toYaml . | nindent 10 }}
           {{- end }}
-        {{- $_ := unset . "volumeMounts" -}}
-        {{- toYaml . | nindent 8 -}}
-        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
