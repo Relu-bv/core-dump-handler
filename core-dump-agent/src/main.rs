@@ -654,14 +654,12 @@ fn remove() -> Result<(), anyhow::Error> {
     fs::remove_file(exe)?;
     fs::remove_file(env_file)?;
 
-    if !Path::new(&crictl_exe).exists() {
-        fs::remove_file(crictl_exe)?;
-    }
-    if !Path::new(&crictl_file).exists() {
-        fs::remove_file(crictl_file)?;
-    }
-    if !Path::new(&composer_file).exists() {
-        fs::remove_file(composer_file)?;
+    // These exist only on some nodes: crictl and crictl.yaml when the chart
+    // deploys them, composer.log once a core was captured.
+    for optional in [crictl_exe, crictl_file, composer_file] {
+        if Path::new(&optional).exists() {
+            fs::remove_file(optional)?;
+        }
     }
 
     Ok(())

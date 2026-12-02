@@ -111,8 +111,44 @@ fn basic() -> Result<(), std::io::Error> {
     assert!(env_content.contains("EVENTS=false"));
     assert!(env_content.contains("EVENT_DIRECTORY=/"));
     assert_eq!(env_content.lines().count(), 12);
+
+    // The chart's preStop hook runs `remove`: it restores the backed-up
+    // sysctls and deletes what the agent put on the host. This node had a
+    // crash (composer.log) but no crictl, which used to make remove fail.
+    let composer_log = format!("{}/composer.log", &home_path);
+    fs::write(&composer_log, "")?;
+    let status = Command::new("../target/debug/core-dump-agent")
+        .arg("remove")
+        .env("HOST_DIR", &home_path)
+        .env("LOCAL_BIN", &home_path)
+        .status()?;
+    assert!(status.success(), "remove exited with {status}");
+    for path in [
+        &core_pattern,
+        &core_limit,
+        &suid_dumpable,
+        &cdc_path,
+        &env_file,
+        &composer_log,
+    ] {
+        assert!(
+            !Path::new(path).exists(),
+            "{path} still exists after remove"
+        );
+    }
+    let sysctl_writes = fs::read_to_string(format!("{}/sysctl-writes", &home_path)).unwrap();
+    for restored in [
+        "kernel.core_pattern=|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %e",
+        "kernel.core_pipe_limit=16",
+        "fs.suid_dumpable=0",
+    ] {
+        assert!(
+            sysctl_writes.lines().any(|l| l == restored),
+            "remove did not restore {restored}:\n{sysctl_writes}"
+        );
+    }
+
     //TODO: [No9] Test uploading of a corefile
-    //TODO: [No9] Test remove option
     //TODO: [No9] Test sweep option
     fs::remove_dir_all(&host_path)?;
     fs::remove_dir_all(&local_vendor_path)?;
