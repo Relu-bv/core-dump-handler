@@ -15,7 +15,7 @@ A [CRIO](https://cri-o.io/) compatible container runtime on the kubernetes hosts
 ## Installing the Chart
 
 ```
-helm install core-dump-handler oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 \
+helm install core-dump-handler oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.1 \
 --create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
 --set daemonset.s3BucketName=XXX --set daemonset.s3Region=XXX
@@ -27,7 +27,7 @@ For the following providers an additional option of values should be provided us
 
 e.g.
 ```
-helm pull oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.0 --untar
+helm pull oci://ghcr.io/relu-bv/charts/core-dump-handler --version 10.0.1 --untar
 
 helm install core-dump-handler ./core-dump-handler --create-namespace --namespace observe \
 --set daemonset.s3AccessKey=XXX --set daemonset.s3Secret=XXX \
