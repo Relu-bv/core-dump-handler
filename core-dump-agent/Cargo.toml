@@ -1,6 +1,6 @@
 [package]
 name = "core-dump-agent"
-version = "10.0.0"
+version = "10.0.1"
 authors = ["Anthony Whalley <anton@venshare.com>"]
 edition = "2021"
 resolver = "2"

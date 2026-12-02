@@ -10,9 +10,9 @@ sources:
 
 type: application
 
-version: 10.0.0
+version: 10.0.1
 
-appVersion: "v10.0.0"
+appVersion: "v10.0.1"
 
 icon: https://raw.githubusercontent.com/Relu-bv/core-dump-handler/main/assets/handle-with-care-svgrepo-com.svg
 
@@ -22,23 +22,13 @@ maintainers:
 
 annotations:
   artifacthub.io/changes: |
-    - kind: security
-      description: Escape untrusted values in dump-info.json. A crashing process could inject keys or produce invalid JSON through its name, hostname or executable path. Reported by IBM.
-    - kind: security
-      description: Upgrade the image's Alpine packages at build time, so it ships current fixes (e.g. zlib 1.4 and OpenSSL 3.5.9-r1 instead of the base image's older versions).
     - kind: fixed
-      description: Bundle crictl v1.37.0. v1.22.0 couldn't query CRI-v1-only runtimes, so captures lost their pod metadata.
+      description: The preStop hook's remove no longer fails on nodes without a captured core. It deleted crictl, crictl.yaml and composer.log only when they didn't exist, so it exited 1 (FailedPreStopHook on every rollout) and left those files behind. The sysctls were still restored.
     - kind: fixed
-      description: Retry failed uploads in inotify mode, and keep the zip when S3 returns an error status.
+      description: A sidecar in daemonset.sidecarContainers that sets its own securityContext no longer renders a second securityContext key and loses privileged. Its settings are merged into privileged true, which the shared Bidirectional mounts need.
     - kind: fixed
-      description: Upload at most two 8 MiB parts at once. Large cores could get the agent OOM-killed under the default 128Mi memory limit.
-    - kind: added
-      description: Record the crashing container's ID in dump-info.json, read from the process's cgroup.
-    - kind: changed
-      description: Publish the image as a static (musl) build for linux/amd64 and linux/arm64 at ghcr.io/relu-bv/core-dump-handler, and the chart at oci://ghcr.io/relu-bv/charts/core-dump-handler.
-    - kind: changed
-      description: s3AccessKey and s3Secret default to empty and are optional, so IRSA and other credential sources work without placeholder keys.
+      description: The chart README links the composer's config.rs on GitHub, so the link works in the packaged chart.
   artifacthub.io/images: |
     - name: core-dump-handler
-      image: ghcr.io/relu-bv/core-dump-handler:v10.0.0
+      image: ghcr.io/relu-bv/core-dump-handler:v10.0.1
   artifacthub.io/license: MIT
